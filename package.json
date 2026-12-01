@@ -1,0 +1,9 @@
+{
+  "name": "technomancer-portfolio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/build.mjs --drafts --serve",
+    "build": "node tools/build.mjs"
+  }
+}

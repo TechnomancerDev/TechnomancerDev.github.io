@@ -1,0 +1,14 @@
+{
+  "name": "Technomancer",
+  "url": "https://technomancerdev.github.io",
+  "description": "Technomancer is a Unity developer, creative technologist and digital artist.",
+  "categories": [
+    { "slug": "art", "title": "Art", "layout": "gallery" },
+    { "slug": "games", "title": "Games", "layout": "grid" },
+    { "slug": "programming", "title": "Programming", "layout": "grid" },
+    { "slug": "exhibitions", "title": "Exhibitions", "layout": "list" }
+  ],
+  "links": [
+    { "label": "GitHub", "href": "https://github.com/TechnomancerDev" }
+  ]
+}
