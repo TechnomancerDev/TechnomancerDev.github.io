@@ -1,1 +1,1 @@
-Unity developer, creative technologist and digital artist.
+Game Developer / Creative Technologist / Digital Artist
