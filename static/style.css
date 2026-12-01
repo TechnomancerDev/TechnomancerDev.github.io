@@ -146,7 +146,22 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 .top.is-labels > :first-child { margin-right: 0; }
 .top.is-labels > * { padding: 0.25rem 0.6rem; background: var(--ground); }
 .top.is-labels a:hover { background: var(--ink); color: var(--ground); text-decoration: none; }
-.top.is-quiet > span + span { visibility: hidden; }
+.top.is-quiet { visibility: hidden; }
+.lead-name {
+  position: absolute;
+  z-index: 1;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  color: var(--ink);
+  pointer-events: none;
+}
+.lead-title, .lead-role { background: var(--ground); }
+.lead-title { padding: 0.2em 0.2em 0.12em; font: 400 clamp(1.75rem, 5vw, 5.75rem)/1.08 var(--poster); text-transform: uppercase; }
+.lead-role { padding: 0.25rem 0.6rem; font: 400 var(--small)/1.5 var(--mono); text-wrap: balance; }
 
 /* Studio index */
 
@@ -290,6 +305,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   .top, .poster-foot { gap: 0.1rem 1rem; font-size: 0.8125rem; }
   .top.is-labels { gap: 0.3rem; font-size: min(0.8125rem, 3.1vw); }
   .top.is-labels > * { padding: 0.2rem 0.4rem; }
+  .lead-role { padding: 0.2rem 0.4rem; font-size: 0.8125rem; }
   .hint { display: none; }
   .poster.is-flat .poster-still { top: 62%; width: calc(100% - 2 * var(--gutter)); height: 28svh; }
 }

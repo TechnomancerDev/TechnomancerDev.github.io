@@ -63,19 +63,20 @@ export function renderSite({ site, works, info, home, write, warn }) {
   function poster({ lines, lead, label, foot, plain }) {
     const models = lead ? lead.models : [];
     return '<header class="poster"' + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
-      (plain ? '<div class="top is-quiet"><span>' + label + '</span>' + links().replace(/<a [^>]*>/g, '<span aria-hidden="true">').replace(/<\/a>/g, '</span>') + '</div>'
+      (plain ? '<div class="top is-quiet" aria-hidden="true"><span>' + label + '</span>' + links().replace(/<a [^>]*>/g, '<span>').replace(/<\/a>/g, '</span>') + '</div>'
         : '<div class="top"><span>' + label + '</span>' + links() + '</div>') + letters(lines) +
       (models.length ? '<canvas aria-hidden="true"></canvas>' + (lead.still ? '<img class="poster-still" src="' + lead.still.src + '" alt="" loading="lazy">' : '') : '') +
       '<div class="poster-foot">' + foot + '</div></header>';
   }
 
   // The artwork behind the top of the home page. Upright work can be laid on its side.
-  function opening(work) {
+  function opening(work, label) {
     const m = work.still || work.loop;
     const sideways = work.opening === 'sideways';
     return '<header class="lead" style="--ratio:' + (sideways ? (m.height / m.width).toFixed(4) : ratio(m)) + '"><div class="lead-frame' + (sideways ? ' is-sideways' : '') + '" aria-hidden="true">' +
       (work.loop ? loop(work, true).replace(/ aria-label="[^"]*"/, '') : picture(m, { lazy: false })) + '</div>' +
-      '<nav class="top is-labels" aria-label="Sections">' + links() + '</nav></header>';
+      '<nav class="top is-labels" aria-label="Sections">' + links() + '</nav>' +
+      '<div class="lead-name"><p class="lead-title">' + escape(site.name) + '</p><p class="lead-role">' + label + '</p></div></header>';
   }
 
   function side(current) {
@@ -106,7 +107,7 @@ export function renderSite({ site, works, info, home, write, warn }) {
   const label = escape(home.body.trim().replace(/\.$/, ''));
   shell({
     url: '/', className: 'home', models: Boolean(lead), image: lead && lead.still ? lead.still.src : '',
-    body: (first ? '<div class="open">' + opening(first) : '') + poster({
+    body: (first ? '<div class="open">' + opening(first, label) : '') + poster({
       lines: site.name, lead, plain: Boolean(first), label,
       foot: lead ? '<a href="' + lead.url + '">' + escape(lead.title + (lead.year ? ', ' + lead.year : '')) + '</a><span class="hint">Drag to turn</span>' : ''
     }) + (first ? '</div>' : '') + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works) + '</main></div>'
