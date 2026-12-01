@@ -82,6 +82,19 @@
     }
   `;
 
+  // Removes whatever lies outside the new outline
+  const CLEAR = `#version 300 es
+    precision highp float;
+    in vec2 v_uv;
+    uniform sampler2D u_mask;
+    uniform float u_amount;
+    out vec4 o;
+    void main() {
+      float m = texture(u_mask, vec2(v_uv.x, 1.0 - v_uv.y)).r * 63.75 - 32.0;
+      o = vec4(0.0, 0.0, 0.0, mix(1.0, smoothstep(-9.0, -4.5, m), u_amount));
+    }
+  `;
+
   // Noise
 
   const table = new Float32Array(65536);
@@ -235,6 +248,8 @@
 
   let strokes = null;
   let screen = null;
+  let clear = null;
+  let outline = null;
   let paint = null;
   let current = null;
   let layout = null;
@@ -278,7 +293,9 @@
   function setup() {
     strokes = program(STROKE_VERTEX, STROKE);
     screen = program(SCREEN_VERTEX, SCREEN);
-    if (!strokes || !screen) return false;
+    clear = program(SCREEN_VERTEX, CLEAR);
+    if (!strokes || !screen || !clear) return false;
+    outline = gl.createTexture();
 
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -373,6 +390,14 @@
         drift[k * 2 + 1] = Math.sin(angle);
       }
     }
+    const levels = new Uint8Array(gw * gh);
+    for (let k = 0; k < levels.length; k++) levels[k] = Math.max(0, Math.min(255, (mask[k] + 32) * 4));
+    gl.bindTexture(gl.TEXTURE_2D, outline);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gw, gh, 0, gl.RED, gl.UNSIGNED_BYTE, levels);
+
     return { W, H, img, size, soft: contain ? 6 : 46, step, gw, gh, mask, drift };
   }
 
@@ -430,7 +455,7 @@
         }
       }
       const nx = x + dx * h, ny = y + dy * h;
-      if (mode === 1 && L.mask[grid(nx, ny)] > -width * 0.5 + 1) break;
+      if (mode === 1 && L.mask[grid(nx, ny)] > -16) break;
       if (mode === 0) {
         if (i > 0) {
           const p = pixel(nx, ny);
@@ -527,16 +552,22 @@
     gl.useProgram(strokes.p);
     gl.uniform2f(strokes.u.u_size, layout.W, layout.H);
 
-    if (age < 4) {
-      const fine = Math.min(1, age / 2.6);
-      const width = (60 - 51 * fine) * size;
-      const n = (80 + 700 * fine * fine) * dt * 60;
-      for (let i = 0; i < n; i++) {
+    if (age < 1.6) {
+      for (let i = 0; i < 110 * dt * 60; i++) {
         const x = Math.random() * (layout.W + 80) - 40, y = Math.random() * (layout.H + 80) - 40;
-        if (layout.mask[grid(x, y)] < -width * 0.5 - 1) add(1, x, y, width, width * (2.8 - 1.8 * fine), 1, 0);
+        if (layout.mask[grid(x, y)] < -24) add(1, x, y, 56 * size, 165 * size, 1, 0);
       }
       gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
       flush(1);
+    }
+    if (age > 0.8 && age < 2.4) {
+      gl.useProgram(clear.p);
+      gl.bindTexture(gl.TEXTURE_2D, outline);
+      gl.uniform1i(clear.u.u_mask, 0);
+      gl.uniform1f(clear.u.u_amount, age > 1.9 ? 1 : Math.min(1, dt * 5));
+      gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.useProgram(strokes.p);
     }
 
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
