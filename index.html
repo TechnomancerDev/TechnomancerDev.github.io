@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Technomancer</title>
+  <meta name="description" content="Portfolio of Technomancer: Unity developer, creative technologist and digital artist.">
+  <meta name="theme-color" content="#1c1e26">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jacquard+24&display=swap">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <a class="skip" href="#work">Skip to work</a>
+
+  <header class="hero">
+    <canvas class="hero-canvas" id="sigil" aria-hidden="true"></canvas>
+    <div class="hero-labels" aria-hidden="true">
+      <span class="axis-label" data-label="x">Unity</span>
+      <span class="axis-label" data-label="y">Creative tech</span>
+      <span class="axis-label" data-label="z">Digital art</span>
+    </div>
+
+    <div class="hero-inner wrap">
+      <nav class="nav" aria-label="Main">
+        <a class="nav-home" href="#top">technomancer.dev</a>
+        <ul>
+          <li><a href="#work">Work</a></li>
+          <li><a href="#art">Art</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+
+      <details class="inspector" id="inspector" open>
+        <summary>Inspector</summary>
+        <form class="inspector-body" id="inspector-form">
+          <fieldset class="vector">
+            <legend>Rotation</legend>
+            <span class="vector-cell" data-axis="x"><b>X</b><output id="rot-x">0</output></span>
+            <span class="vector-cell" data-axis="y"><b>Y</b><output id="rot-y">0</output></span>
+            <span class="vector-cell" data-axis="z"><b>Z</b><output id="rot-z">0</output></span>
+          </fieldset>
+          <div class="field">
+            <label for="symmetry">Symmetry</label>
+            <input id="symmetry" name="symmetry" type="range" min="3" max="12" step="1" value="7">
+            <output for="symmetry"></output>
+          </div>
+          <div class="field">
+            <label for="step">Step</label>
+            <input id="step" name="step" type="range" min="1" max="5" step="1" value="3">
+            <output for="step"></output>
+          </div>
+          <div class="field">
+            <label for="drift">Drift</label>
+            <input id="drift" name="drift" type="range" min="0" max="1" step="0.01" value="0.35">
+            <output for="drift"></output>
+          </div>
+          <div class="field">
+            <label for="density">Density</label>
+            <input id="density" name="density" type="range" min="0.1" max="1" step="0.01" value="0.85">
+            <output for="density"></output>
+          </div>
+          <div class="field">
+            <label for="speed">Speed</label>
+            <input id="speed" name="speed" type="range" min="0" max="2" step="0.01" value="0.6">
+            <output for="speed"></output>
+          </div>
+          <div class="inspector-actions">
+            <button type="button" id="randomize">Randomize</button>
+            <button type="button" id="reset">Reset</button>
+          </div>
+        </form>
+      </details>
+
+      <div class="hero-copy" id="top">
+        <h1>Technomancer</h1>
+        <p class="lede">
+          <a href="#work" data-axis="x">Unity developer</a>,
+          <a href="#work" data-axis="y">creative technologist</a> and
+          <a href="#art" data-axis="z">digital artist</a>.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section wrap" id="work" aria-labelledby="work-title">
+      <div class="section-head">
+        <h2 id="work-title">Work</h2>
+        <div class="filters" role="group" aria-label="Filter work by discipline">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="x" aria-pressed="false"><b>X</b> Unity</button>
+          <button type="button" data-filter="y" aria-pressed="false"><b>Y</b> Creative tech</button>
+          <button type="button" data-filter="z" aria-pressed="false"><b>Z</b> Digital art</button>
+        </div>
+      </div>
+      <div class="projects" id="projects"></div>
+    </section>
+
+    <section class="section section-well" id="art" aria-labelledby="art-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="art-title">Art</h2>
+        </div>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="about" aria-labelledby="about-title">
+      <div class="section-head">
+        <h2 id="about-title">About</h2>
+      </div>
+      <div class="about" id="about-body"></div>
+    </section>
+
+    <section class="section wrap contact" id="contact" aria-labelledby="contact-title">
+      <div class="section-head">
+        <h2 id="contact-title">Contact</h2>
+      </div>
+      <ul class="links" id="links"></ul>
+    </section>
+    <noscript><p class="wrap">This portfolio needs JavaScript to list the projects. The source is on <a href="https://github.com/TechnomancerDev">GitHub</a>.</p></noscript>
+  </main>
+
+  <footer class="footer wrap">
+    <span>© <span id="year">2026</span> technomancer.dev</span>
+    <a href="#top">Back to top</a>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-media" id="lightbox-media"></div>
+    <div class="lightbox-bar">
+      <div>
+        <h3 id="lightbox-title"></h3>
+        <p id="lightbox-meta"></p>
+      </div>
+      <div class="lightbox-actions">
+        <button type="button" id="lightbox-prev">Previous</button>
+        <button type="button" id="lightbox-next">Next</button>
+        <button type="button" id="lightbox-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="content/projects.js"></script>
+  <script src="content/art.js"></script>
+  <script src="content/profile.js"></script>
+  <script src="assets/js/sigil.js"></script>
+  <script src="assets/js/site.js"></script>
+</body>
+</html>
