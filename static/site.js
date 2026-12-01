@@ -37,6 +37,16 @@
       }
     }, { rootMargin: '200px 0px' });
     loops.forEach((video) => observer.observe(video));
+
+    const lead = document.querySelector('.lead');
+    const backdrop = lead && lead.querySelector('video');
+    if (backdrop) {
+      window.addEventListener('scroll', () => {
+        const covered = window.scrollY >= lead.offsetHeight;
+        if (covered && !backdrop.paused) backdrop.pause();
+        else if (!covered && backdrop.paused && backdrop.src) backdrop.play().catch(() => {});
+      }, { passive: true });
+    }
   } else {
     loops.forEach((video) => {
       if (video.closest('.lead')) return;

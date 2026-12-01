@@ -120,27 +120,19 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 .poster.is-flat .poster-still { display: block; position: absolute; left: var(--gutter); top: 36.5%; width: 50vw; height: 26svh; object-fit: cover; object-position: 50% 12%; }
 .poster.is-flat .hint, .poster:not([data-models]) .hint { display: none; }
 
-/* Opening artwork */
+/* Opening artwork: stays put while the rest of the page slides over it */
 
-.lead { color: var(--ink); }
-.lead-art {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.7rem 1.2rem;
-  padding: 0.3rem var(--gutter) 1.5rem;
-  text-decoration: none;
-}
-.lead-frame {
-  position: relative;
-  flex: none;
-  display: block;
-  width: min(100%, calc((100svh - 5.6rem) * var(--ratio)));
-  aspect-ratio: var(--ratio);
+.open { position: relative; }
+.lead {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: max(20rem, min(100svh, calc(100vw / var(--ratio))));
   overflow: hidden;
   background: #06062a;
-  container-type: size;
 }
+.open > .poster { z-index: 1; }
+.lead-frame { position: absolute; inset: 0; container-type: size; pointer-events: none; }
 .lead-frame :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .lead-frame.is-sideways :is(img, video) {
   inset: auto;
@@ -148,11 +140,13 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   left: 50%;
   width: 100cqh;
   height: 100cqw;
-  transform: translate(-50%, -50%) rotate(-90deg);
+  transform: translate(-50%, -50%) rotate(-90deg) scale(1.006);
 }
-.lead-art .caption { flex: 1 1 7rem; padding: 0; }
-.lead-art:hover .caption b { text-decoration: underline; }
-.top.is-ghost { visibility: hidden; }
+.top.is-labels { justify-content: flex-end; gap: 0.4rem; padding-top: var(--gutter); color: var(--ink); }
+.top.is-labels > :first-child { margin-right: 0; }
+.top.is-labels > * { padding: 0.25rem 0.6rem; background: var(--ground); }
+.top.is-labels a:hover { background: var(--ink); color: var(--ground); text-decoration: none; }
+.top.is-quiet > span + span { visibility: hidden; }
 
 /* Studio index */
 
@@ -291,7 +285,11 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 @media (max-aspect-ratio: 19/20) {
   .letters { align-self: start; margin-top: 4vh; font-size: min(calc(208vw / var(--chars)), 24svh); }
   .top > :first-child { width: 100%; }
+  .top.is-labels { justify-content: flex-start; }
+  .top.is-labels > :first-child { width: auto; }
   .top, .poster-foot { gap: 0.1rem 1rem; font-size: 0.8125rem; }
+  .top.is-labels { gap: 0.3rem; font-size: min(0.8125rem, 3.1vw); }
+  .top.is-labels > * { padding: 0.2rem 0.4rem; }
   .hint { display: none; }
   .poster.is-flat .poster-still { top: 62%; width: calc(100% - 2 * var(--gutter)); height: 28svh; }
 }

@@ -63,21 +63,19 @@ export function renderSite({ site, works, info, home, write, warn }) {
   function poster({ lines, lead, label, foot, plain }) {
     const models = lead ? lead.models : [];
     return '<header class="poster"' + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
-      (plain ? '<div class="top is-ghost" aria-hidden="true"><span>' + label + '</span>' + links().replace(/<a [^>]*>/g, '<span>').replace(/<\/a>/g, '</span>') + '</div>'
+      (plain ? '<div class="top is-quiet"><span>' + label + '</span>' + links().replace(/<a [^>]*>/g, '<span aria-hidden="true">').replace(/<\/a>/g, '</span>') + '</div>'
         : '<div class="top"><span>' + label + '</span>' + links() + '</div>') + letters(lines) +
       (models.length ? '<canvas aria-hidden="true"></canvas>' + (lead.still ? '<img class="poster-still" src="' + lead.still.src + '" alt="" loading="lazy">' : '') : '') +
       '<div class="poster-foot">' + foot + '</div></header>';
   }
 
-  // The artwork that opens the home page, whole. Upright work can be laid on its side.
-  function opening(work, label) {
+  // The artwork behind the top of the home page. Upright work can be laid on its side.
+  function opening(work) {
     const m = work.still || work.loop;
     const sideways = work.opening === 'sideways';
-    const shape = sideways ? (m.height / m.width).toFixed(4) : ratio(m);
-    return '<header class="lead"><div class="top"><span>' + label + '</span>' + links() + '</div>' +
-      '<a class="lead-art" href="' + work.url + '"><span class="lead-frame' + (sideways ? ' is-sideways' : '') + '" style="--ratio:' + shape + '">' +
-      (work.loop ? loop(work, true) : picture(m, { alt: work.title, lazy: false })) + '</span>' +
-      '<span class="caption"><b>' + escape(work.title) + '</b>' + escape(work.year ? ', ' + work.year : '') + '. ' + escape(work.medium || single(work)) + '</span></a></header>';
+    return '<header class="lead" style="--ratio:' + (sideways ? (m.height / m.width).toFixed(4) : ratio(m)) + '"><div class="lead-frame' + (sideways ? ' is-sideways' : '') + '" aria-hidden="true">' +
+      (work.loop ? loop(work, true).replace(/ aria-label="[^"]*"/, '') : picture(m, { lazy: false })) + '</div>' +
+      '<nav class="top is-labels" aria-label="Sections">' + links() + '</nav></header>';
   }
 
   function side(current) {
@@ -108,10 +106,10 @@ export function renderSite({ site, works, info, home, write, warn }) {
   const label = escape(home.body.trim().replace(/\.$/, ''));
   shell({
     url: '/', className: 'home', models: Boolean(lead), image: lead && lead.still ? lead.still.src : '',
-    body: (first ? opening(first, label) : '') + poster({
+    body: (first ? '<div class="open">' + opening(first) : '') + poster({
       lines: site.name, lead, plain: Boolean(first), label,
       foot: lead ? '<a href="' + lead.url + '">' + escape(lead.title + (lead.year ? ', ' + lead.year : '')) + '</a><span class="hint">Drag to turn</span>' : ''
-    }) + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works.filter((w) => w !== first)) + '</main></div>'
+    }) + (first ? '</div>' : '') + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works) + '</main></div>'
   });
 
   // Kinds
