@@ -74,12 +74,14 @@ function readWorks(site) {
       const entry = readDoc(file);
       if (entry.draft && !DRAFTS) continue;
       const url = '/' + category.slug + '/' + slug + '/';
-      const media = readMedia(path.join(dir, slug), url);
+      const files = readMedia(path.join(dir, slug), url);
+      const large = files.find((m) => m.video && /^loop-large\./i.test(m.name)) || null;
+      const media = files.filter((m) => m !== large);
       const loop = media.find((m) => m.video && /^loop\./i.test(m.name)) || null;
       const cover = media.find((m) => /^cover\./i.test(m.name)) || media.find((m) => m !== loop) || null;
       const models = fs.readdirSync(path.join(dir, slug)).filter((name) => MODELS.test(name)).sort().map((name) => ({ name, src: url + encodeURIComponent(name) }));
       works.push({
-        ...entry, slug, url, category, media, loop, models,
+        ...entry, slug, url, category, media, loop, large, models,
         still: cover && !cover.video ? cover : media.find((m) => !m.video) || null,
         cover,
         id: category.slug + '/' + slug,
@@ -119,7 +121,7 @@ function build() {
   });
   for (const work of works) {
     const out = path.join(OUT, work.url);
-    for (const m of [...work.media, ...work.models]) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
+    for (const m of [...work.media, ...work.models, ...(work.large ? [work.large] : [])]) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
     if (work.playable) fs.cpSync(path.join(work.dir, 'play'), path.join(out, 'play'), { recursive: true });
   }
   console.log('Built ' + works.length + ' works' + (DRAFTS ? ', drafts included' : ''));

@@ -5,4 +5,5 @@ medium: Animated digital artwork
 tools: Houdini, Maya, Substance 3D Painter, Photoshop, Premiere Pro
 theme: night
 order: 1
+opening: sideways
 ---

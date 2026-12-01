@@ -13,8 +13,14 @@
       if (lose) lose.loseContext();
       const begin = () => import('/poster.js').then((m) => m.start(poster)).catch(() => poster.classList.add('is-flat'));
       const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 1500 }) : setTimeout(begin, 200));
-      if (document.readyState === 'complete') soon();
-      else window.addEventListener('load', soon);
+      const near = new IntersectionObserver((list) => {
+        if (!list[0].isIntersecting) return;
+        near.disconnect();
+        soon();
+      }, { rootMargin: '900px 0px' });
+      const watch = () => near.observe(poster);
+      if (document.readyState === 'complete') watch();
+      else window.addEventListener('load', watch);
     } else poster.classList.add('is-flat');
   } else if (poster) poster.classList.add('is-flat');
 
@@ -25,7 +31,7 @@
       for (const entry of entries) {
         const video = entry.target;
         if (entry.isIntersecting) {
-          if (!video.src) video.src = video.dataset.src;
+          if (!video.src) video.src = video.dataset.large && window.innerWidth * window.devicePixelRatio > 1100 ? video.dataset.large : video.dataset.src;
           video.play().catch(() => {});
         } else if (video.src) video.pause();
       }
@@ -33,6 +39,7 @@
     loops.forEach((video) => observer.observe(video));
   } else {
     loops.forEach((video) => {
+      if (video.closest('.lead')) return;
       video.controls = true;
       video.src = video.dataset.src;
     });

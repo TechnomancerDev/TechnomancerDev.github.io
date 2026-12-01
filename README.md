@@ -35,6 +35,8 @@ Only `title` is required.
 - Images that the text does not place appear below it, in file name order.
 - Newer years come first. `order: 1` moves a work to the top of the list.
 - `loop.mp4` or `loop.webm` plays silently in place of the cover, which becomes its first frame.
+- `loop-large.mp4` is a sharper copy for large screens, used where the work opens the home page.
+- `opening: true` puts the work at the top of the home page. `opening: sideways` lays an upright work on its side there.
 - `.glb` models turn the top of the work's page into a 3D poster. The first work with models also leads the home page.
 - `theme: night` gives the work's page a dark ground.
 - `link` can be repeated.

@@ -2,10 +2,6 @@
 import { escape, markdown } from './markdown.mjs';
 
 const THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
-// Widths of the poster typeface's capitals, in hundredths of its size.
-const WIDTHS = { A: 49, B: 48, C: 47, D: 49, E: 41, F: 40, G: 48, H: 50, I: 23, J: 47, K: 47, L: 40, M: 75, N: 50, O: 49, P: 47, Q: 49, R: 48, S: 46, T: 40, U: 47, V: 47, W: 71, X: 48, Y: 45, Z: 41,
-  ' ': 23, '.': 23, ',': 24, ':': 24, ';': 25, '!': 23, "'": 21, '’': 23, '-': 31, '&': 52, '/': 41, '(': 29, ')': 29, 1: 33 };
-const measure = (text) => Array.from(text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()).reduce((sum, c) => sum + (WIDTHS[c] || 49) - 0.8, 0) / 100;
 const ratio = (m) => (m.width / m.height).toFixed(4);
 const join = (parts, by = ', ') => parts.filter(Boolean).join(by);
 
@@ -13,8 +9,8 @@ function picture(m, { alt = '', lazy = true } = {}) {
   return '<img src="' + m.src + '" width="' + m.width + '" height="' + m.height + '" alt="' + escape(alt) + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async">';
 }
 
-function loop(work) {
-  return '<video data-src="' + work.loop.src + '"' + (work.still ? ' poster="' + work.still.src + '"' : '') + ' muted loop playsinline preload="none" aria-label="' + escape(work.title) + '"></video>';
+function loop(work, large) {
+  return '<video data-src="' + work.loop.src + '"' + (large && work.large ? ' data-large="' + work.large.src + '"' : '') + (work.still ? ' poster="' + work.still.src + '"' : '') + ' muted loop playsinline preload="none" aria-label="' + escape(work.title) + '"></video>';
 }
 
 function embed(url) {
@@ -64,14 +60,24 @@ export function renderSite({ site, works, info, home, write, warn }) {
   // Words go one per line, every second line set to the right.
   const letters = (text) => '<h1 class="letters" data-letters style="--lines:' + Math.max(3, text.split(/\s+/).length) + ';--chars:' + Math.max(6, ...text.split(/\s+/).map((w) => w.length)) + '">' + text.split(/\s+/).map((word, i) => '<span' + (i % 2 ? ' class="is-right"' : '') + '>' + escape(word) + ' </span>').join('').replace(/ <\/span>/g, '</span>') + '</h1>';
 
-  const line = (text) => '<h1 class="letters is-line" data-letters style="--em:' + measure(text).toFixed(2) + '"><span>' + escape(text) + '</span></h1>';
-
-  function poster({ lines, title, lead, label, foot }) {
+  function poster({ lines, lead, label, foot, plain }) {
     const models = lead ? lead.models : [];
-    return '<header class="poster' + (title ? ' has-line' : '') + '"' + (title ? ' data-layout="line"' : '') + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
-      '<div class="top"><span>' + label + '</span>' + links() + '</div>' + (title ? line(title) : letters(lines)) +
+    return '<header class="poster"' + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
+      (plain ? '<div class="top is-ghost" aria-hidden="true"><span>' + label + '</span>' + links().replace(/<a [^>]*>/g, '<span>').replace(/<\/a>/g, '</span>') + '</div>'
+        : '<div class="top"><span>' + label + '</span>' + links() + '</div>') + letters(lines) +
       (models.length ? '<canvas aria-hidden="true"></canvas>' + (lead.still ? '<img class="poster-still" src="' + lead.still.src + '" alt="" loading="lazy">' : '') : '') +
       '<div class="poster-foot">' + foot + '</div></header>';
+  }
+
+  // The artwork that opens the home page, whole. Upright work can be laid on its side.
+  function opening(work, label) {
+    const m = work.still || work.loop;
+    const sideways = work.opening === 'sideways';
+    const shape = sideways ? (m.height / m.width).toFixed(4) : ratio(m);
+    return '<header class="lead"><div class="top"><span>' + label + '</span>' + links() + '</div>' +
+      '<a class="lead-art" href="' + work.url + '"><span class="lead-frame' + (sideways ? ' is-sideways' : '') + '" style="--ratio:' + shape + '">' +
+      (work.loop ? loop(work, true) : picture(m, { alt: work.title, lazy: false })) + '</span>' +
+      '<span class="caption"><b>' + escape(work.title) + '</b>' + escape(work.year ? ', ' + work.year : '') + '. ' + escape(work.medium || single(work)) + '</span></a></header>';
   }
 
   function side(current) {
@@ -98,12 +104,14 @@ export function renderSite({ site, works, info, home, write, warn }) {
 
   // Home
   const lead = works.find((w) => w.models.length);
+  const first = works.find((w) => w.opening && (w.still || w.loop));
+  const label = escape(home.body.trim().replace(/\.$/, ''));
   shell({
     url: '/', className: 'home', models: Boolean(lead), image: lead && lead.still ? lead.still.src : '',
-    body: poster({
-      lines: site.name, lead, label: escape(home.body.trim().replace(/\.$/, '')),
+    body: (first ? opening(first, label) : '') + poster({
+      lines: site.name, lead, plain: Boolean(first), label,
       foot: lead ? '<a href="' + lead.url + '">' + escape(lead.title + (lead.year ? ', ' + lead.year : '')) + '</a><span class="hint">Drag to turn</span>' : ''
-    }) + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works) + '</main></div>'
+    }) + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works.filter((w) => w !== first)) + '</main></div>'
   });
 
   // Kinds
@@ -159,7 +167,7 @@ export function renderSite({ site, works, info, home, write, warn }) {
     shell({
       url: work.url, title: work.title, models: has3d, className: work.theme === 'night' ? 'is-night' : '',
       description: work.body.trim().split('\n')[0].replace(/[*_`#>\[\]]|\(.*?\)/g, '').trim(), image: work.still ? work.still.src : '',
-      body: (has3d ? poster({ title: work.title, lead: work, label: '<a href="/">' + escape(site.name) + '</a>', foot: '<span>' + escape(join([single(work), work.year])) + '</span><span class="hint">Drag to turn</span>' }) : '') +
+      body: (has3d ? poster({ lines: work.title, lead: work, label: '<a href="/">' + escape(site.name) + '</a>', foot: '<span>' + escape(join([single(work), work.year])) + '</span><span class="hint">Drag to turn</span>' }) : '') +
         '<div class="studio">' + side(work.url) + '<main class="main" id="content"><article>' +
         (has3d ? '' : '<h1 class="work-title">' + escape(work.title) + '</h1>') + (work.draft ? '<p class="draft">Placeholder, details to come</p>' : '') +
         '<div class="work-body' + (text ? ' has-text' : '') + '">' + (text || actions.length ? '<div class="prose">' + text +
