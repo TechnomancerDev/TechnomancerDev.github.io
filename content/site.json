@@ -1,12 +1,12 @@
 {
-  "name": "Technomancer",
+  "name": "Mauricio Riqué Rovelo",
   "url": "https://technomancerdev.github.io",
-  "description": "Technomancer is a Unity developer, creative technologist and digital artist.",
+  "description": "Mauricio Riqué Rovelo is a Unity developer, creative technologist and digital artist.",
   "categories": [
-    { "slug": "art", "title": "Art", "layout": "gallery" },
-    { "slug": "games", "title": "Games", "layout": "grid" },
-    { "slug": "programming", "title": "Programming", "layout": "grid" },
-    { "slug": "exhibitions", "title": "Exhibitions", "layout": "list" }
+    { "slug": "art", "title": "Art" },
+    { "slug": "games", "title": "Games", "single": "Game" },
+    { "slug": "programming", "title": "Programming" },
+    { "slug": "exhibitions", "title": "Exhibitions", "single": "Exhibition" }
   ],
   "links": [
     { "label": "GitHub", "href": "https://github.com/TechnomancerDev" }

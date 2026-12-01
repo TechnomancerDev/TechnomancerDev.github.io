@@ -1,5 +1,5 @@
 # TechnomancerDev.github.io
-Portfolio Website for technomancer.dev
+Portfolio of Mauricio Riqué Rovelo, technomancer.dev
 
 ## Adding work
 
@@ -21,7 +21,6 @@ medium: PC
 role: Gameplay programmer
 tools: Unity 6, C#
 context: Game jam
-featured: true
 video: https://vimeo.com/123456789
 link: itch.io | https://example.itch.io/my-game
 ---
@@ -32,9 +31,10 @@ Text about the work.
 
 Only `title` is required.
 
-- `cover.*` is the thumbnail. Without one, the first file is used.
+- `cover.*` is the main image. Without one, the first file is used. A work whose cover is a video also needs one image for the home page.
 - Images that the text does not place appear below it, in file name order.
-- `featured: true` puts the work on the home page. `lead: true` makes it the large image at the top.
+- Newer years come first. `order: 1` moves a work to the top of the list.
+- `fit: contain` or `fit: cover` sets whether the home page shows the whole image or fills the space. Art is shown whole by default.
 - `link` can be repeated.
 - A Unity web build in a `play` folder gets a "Play in browser" button.
 - `draft: true` keeps the entry off the published site.
