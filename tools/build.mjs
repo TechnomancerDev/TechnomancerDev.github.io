@@ -18,6 +18,7 @@ const SERVE = process.argv.includes('--serve');
 
 const IMAGES = /\.(jpe?g|png|webp|avif|gif|svg)$/i;
 const VIDEOS = /\.(mp4|webm)$/i;
+const MODELS = /\.glb$/i;
 
 // Reading
 
@@ -74,10 +75,13 @@ function readWorks(site) {
       if (entry.draft && !DRAFTS) continue;
       const url = '/' + category.slug + '/' + slug + '/';
       const media = readMedia(path.join(dir, slug), url);
-      const cover = media.find((m) => /^cover\./i.test(m.name || '')) || media[0] || null;
+      const loop = media.find((m) => m.video && /^loop\./i.test(m.name)) || null;
+      const cover = media.find((m) => /^cover\./i.test(m.name)) || media.find((m) => m !== loop) || null;
+      const models = fs.readdirSync(path.join(dir, slug)).filter((name) => MODELS.test(name)).sort().map((name) => ({ name, src: url + encodeURIComponent(name) }));
       works.push({
-        ...entry, slug, url, category, media, cover,
+        ...entry, slug, url, category, media, loop, models,
         still: cover && !cover.video ? cover : media.find((m) => !m.video) || null,
+        cover,
         id: category.slug + '/' + slug,
         title: entry.title || slug,
         dir: path.join(dir, slug),
@@ -115,7 +119,7 @@ function build() {
   });
   for (const work of works) {
     const out = path.join(OUT, work.url);
-    for (const m of work.media) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
+    for (const m of [...work.media, ...work.models]) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
     if (work.playable) fs.cpSync(path.join(work.dir, 'play'), path.join(out, 'play'), { recursive: true });
   }
   console.log('Built ' + works.length + ' works' + (DRAFTS ? ', drafts included' : ''));
@@ -127,7 +131,7 @@ function serve() {
   const types = {
     '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
-    '.mp4': 'video/mp4', '.webm': 'video/webm', '.wasm': 'application/wasm', '.json': 'application/json'
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.json': 'application/json'
   };
   const port = Number(process.env.PORT) || 4173;
   http.createServer((req, res) => {
@@ -145,7 +149,21 @@ function serve() {
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     const found = fs.existsSync(file);
     if (!found) file = path.join(OUT, '404.html');
-    res.writeHead(found ? 200 : 404, { 'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    const size = fs.statSync(file).size;
+    const headers = { 'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
+    const range = found && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end();
+        return;
+      }
+      res.writeHead(206, { ...headers, 'Content-Range': 'bytes ' + start + '-' + end + '/' + size, 'Content-Length': end - start + 1 });
+      fs.createReadStream(file, { start, end }).on('error', () => res.end()).pipe(res);
+      return;
+    }
+    res.writeHead(found ? 200 : 404, { ...headers, 'Content-Length': size });
     fs.createReadStream(file).on('error', () => res.end()).pipe(res);
   }).listen(port, '127.0.0.1', () => console.log('Preview at http://localhost:' + port));
 

@@ -1,105 +1,54 @@
-// The page takes its colours from the work on show.
-window.Tone = (function () {
-  'use strict';
-
-  const linear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-
-  function oklch(r, g, b) {
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-    const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-    return { L, C: Math.hypot(A, B), H: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
-  }
-
-  function of(picture) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 24;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(picture, 0, 0, 24, 24);
-    let data;
-    try {
-      data = g.getImageData(0, 0, 24, 24).data;
-    } catch (e) {
-      return null;
-    }
-    let r = 0, gr = 0, b = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      r += linear(data[i] / 255);
-      gr += linear(data[i + 1] / 255);
-      b += linear(data[i + 2] / 255);
-    }
-    const n = data.length / 4;
-    const mean = oklch(r / n, gr / n, b / n);
-    const dark = mean.L < 0.6;
-    const tint = Math.min(mean.C * 0.35, dark ? 0.03 : 0.006).toFixed(4);
-    const hue = mean.H.toFixed(1);
-    const make = (L, k) => 'oklch(' + L + ' ' + (tint * k).toFixed(4) + ' ' + hue + ')';
-    return dark
-      ? { scheme: 'dark', ground: make(0.175, 1), ink: make(0.965, 0.4), muted: make(0.74, 0.8), quiet: make(0.56, 1) }
-      : { scheme: 'light', ground: make(0.955, 1), ink: make(0.2, 1), muted: make(0.46, 1), quiet: make(0.6, 1) };
-  }
-
-  function apply(tone, id) {
-    if (!tone) return;
-    const style = document.documentElement.style;
-    for (const name of ['ground', 'ink', 'muted', 'quiet']) style.setProperty('--' + name, tone[name]);
-    style.colorScheme = tone.scheme;
-    try { sessionStorage.setItem('tone:' + id, style.cssText); } catch (e) { /* storage is optional */ }
-  }
-
-  return { of, apply };
-})();
-
 (function () {
   'use strict';
 
-  // Work pages
-  const cover = document.querySelector('[data-tone] img');
-  if (cover) {
-    const id = cover.closest('[data-tone]').dataset.tone;
-    const tint = () => window.Tone.apply(window.Tone.of(cover), id);
-    if (cover.complete && cover.naturalWidth) tint();
-    else cover.addEventListener('load', tint);
-  }
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saving = Boolean(navigator.connection && navigator.connection.saveData);
 
-  // Silent loops play only while on screen
-  const loops = document.querySelectorAll('video[data-loop]');
-  if (loops.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // 3D poster, loaded after the page itself
+  const poster = document.querySelector('[data-models]');
+  if (poster && !saving) {
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (probe) {
+      const lose = probe.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      const begin = () => import('/poster.js').then((m) => m.start(poster)).catch(() => poster.classList.add('is-flat'));
+      const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 1500 }) : setTimeout(begin, 200));
+      if (document.readyState === 'complete') soon();
+      else window.addEventListener('load', soon);
+    } else poster.classList.add('is-flat');
+  } else if (poster) poster.classList.add('is-flat');
+
+  // Loops load and play only while on screen
+  const loops = document.querySelectorAll('video[data-src]');
+  if (loops.length && !reduced && !saving) {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) entry.target.play().catch(() => {});
-        else entry.target.pause();
+        const video = entry.target;
+        if (entry.isIntersecting) {
+          if (!video.src) video.src = video.dataset.src;
+          video.play().catch(() => {});
+        } else if (video.src) video.pause();
       }
-    });
+    }, { rootMargin: '200px 0px' });
     loops.forEach((video) => observer.observe(video));
+  } else {
+    loops.forEach((video) => {
+      video.controls = true;
+      video.src = video.dataset.src;
+    });
   }
 
-  // Kinds of work filter the list in place
-  const list = document.getElementById('list');
-  const kinds = Array.from(document.querySelectorAll('.kinds a'));
-  if (list) {
-    const filter = (path) => {
-      const link = kinds.find((k) => k.pathname === path) || kinds[0];
-      if (!link) return;
-      for (const k of kinds) {
-        if (k === link) k.setAttribute('aria-current', 'page');
-        else k.removeAttribute('aria-current');
+  // The index marks the work in view
+  const entries = document.querySelectorAll('[data-entry]');
+  if (entries.length) {
+    const marks = new Map(Array.from(document.querySelectorAll('[data-mark]')).map((a) => [a.dataset.mark, a]));
+    const spy = new IntersectionObserver((list) => {
+      for (const item of list) {
+        const mark = marks.get(item.target.dataset.entry);
+        if (mark) mark.classList.toggle('is-near', item.isIntersecting);
       }
-      for (const item of list.children) item.hidden = Boolean(link.dataset.kind) && item.dataset.kind !== link.dataset.kind;
-      if (window.Stage) window.Stage.refresh();
-    };
-    for (const link of kinds) {
-      link.addEventListener('click', (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-        e.preventDefault();
-        if (link.pathname !== location.pathname) history.pushState(null, '', link.href);
-        filter(link.pathname);
-      });
-    }
-    window.addEventListener('popstate', () => filter(location.pathname));
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    entries.forEach((entry) => spy.observe(entry));
   }
 
   // Full-screen viewer

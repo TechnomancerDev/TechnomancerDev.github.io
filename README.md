@@ -31,10 +31,12 @@ Text about the work.
 
 Only `title` is required.
 
-- `cover.*` is the main image. Without one, the first file is used. A work whose cover is a video also needs one image for the home page.
+- `cover.*` is the main image. Without one, the first file is used.
 - Images that the text does not place appear below it, in file name order.
 - Newer years come first. `order: 1` moves a work to the top of the list.
-- `fit: contain` or `fit: cover` sets whether the home page shows the whole image or fills the space. Art is shown whole by default.
+- `loop.mp4` or `loop.webm` plays silently in place of the cover, which becomes its first frame.
+- `.glb` models turn the top of the work's page into a 3D poster. The first work with models also leads the home page.
+- `theme: night` gives the work's page a dark ground.
 - `link` can be repeated.
 - A Unity web build in a `play` folder gets a "Play in browser" button.
 - `draft: true` keeps the entry off the published site.

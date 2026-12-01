@@ -1,12 +1,16 @@
 // The HTML for every page.
 import { escape, markdown } from './markdown.mjs';
 
+const THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const ratio = (m) => (m.width / m.height).toFixed(4);
 const join = (parts, by = ', ') => parts.filter(Boolean).join(by);
 
 function picture(m, { alt = '', lazy = true } = {}) {
-  if (m.video) return '<video src="' + m.src + '" muted loop playsinline preload="metadata" data-loop></video>';
-  return '<img src="' + m.src + '" width="' + m.width + '" height="' + m.height + '" alt="' + escape(alt) + '"' + (lazy ? ' loading="lazy"' : '') + '>';
+  return '<img src="' + m.src + '" width="' + m.width + '" height="' + m.height + '" alt="' + escape(alt) + '"' + (lazy ? ' loading="lazy"' : '') + ' decoding="async">';
+}
+
+function loop(work) {
+  return '<video data-src="' + work.loop.src + '"' + (work.still ? ' poster="' + work.still.src + '"' : '') + ' muted loop playsinline preload="none" aria-label="' + escape(work.title) + '"></video>';
 }
 
 function embed(url) {
@@ -19,22 +23,25 @@ function embed(url) {
 }
 
 function shot(m, work, caption = '') {
-  const inner = m.video ? '<video src="' + m.src + '" controls muted loop playsinline preload="metadata"></video>'
+  const inner = m.video ? '<video src="' + m.src + '" controls playsinline preload="metadata"></video>'
     : '<a href="' + m.src + '" data-shot>' + picture(m, { alt: caption || work.title }) + '</a>';
   return '<figure class="shot" style="--ratio:' + ratio(m) + '">' + inner + (caption ? '<figcaption>' + escape(caption) + '</figcaption>' : '') + '</figure>';
 }
 
 export function renderSite({ site, works, info, home, write, warn }) {
   const kinds = site.categories.filter((c) => works.some((w) => w.category === c));
-  const withImages = works.filter((w) => w.still);
+  const shown = works.filter((w) => w.still || w.loop);
+  const bare = works.filter((w) => !w.still && !w.loop);
+  const single = (w) => w.category.single || w.category.title;
 
-  function shell({ url, title, description, image, body, className, scripts = [], tone }) {
+  function shell({ url, title, description, image, body, className = '', models }) {
     const fullTitle = title ? title + ', ' + site.name : site.name;
     const text = description || site.description;
     write(url, '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
       '<title>' + escape(fullTitle) + '</title>\n' +
       '<meta name="description" content="' + escape(text) + '">\n' +
+      '<meta name="author" content="' + escape(site.name) + '">\n' +
       '<meta property="og:title" content="' + escape(fullTitle) + '">\n' +
       '<meta property="og:description" content="' + escape(text) + '">\n' +
       '<meta property="og:url" content="' + site.url + url + '">\n' +
@@ -42,41 +49,69 @@ export function renderSite({ site, works, info, home, write, warn }) {
       '<link rel="canonical" href="' + site.url + url + '">\n' +
       '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n' +
       '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n' +
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..600;1,400&display=swap">\n' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Geist+Mono:wght@400;600&family=Geist:ital,wght@0,400;0,600;1,400&display=swap">\n' +
       '<link rel="stylesheet" href="/style.css">\n' +
-      (tone ? '<script>try{document.documentElement.style.cssText=sessionStorage.getItem("tone:' + tone + '")||""}catch(e){}</script>\n' : '') +
-      ['site.js', ...scripts].map((s) => '<script src="/' + s + '" defer></script>\n').join('') +
-      '</head>\n<body class="' + className + '">\n<a class="skip" href="#content">Skip to content</a>\n' + body + '\n</body>\n</html>\n');
+      (models ? '<script type="importmap">{"imports":{"three":"' + THREE + 'build/three.module.min.js","three/addons/":"' + THREE + 'examples/jsm/"}}</script>\n' : '') +
+      '<script src="/site.js" defer></script>\n</head>\n<body class="' + className + '">\n<a class="skip" href="#content">Skip to content</a>\n' + body + '\n</body>\n</html>\n');
   }
 
-  const kindLinks = (current) => [['/', 'All', '']].concat(kinds.map((c) => ['/' + c.slug + '/', c.title, c.slug])).map(([href, label, slug]) =>
-    '<a href="' + href + '"' + (slug ? ' data-kind="' + slug + '"' : '') + (href === current ? ' aria-current="page"' : '') + '>' + escape(label) + '</a>').join('');
+  const links = () => kinds.map((c) => '<a href="/' + c.slug + '/">' + escape(c.title) + '</a>').join('') + (info ? '<a href="/info/">Info</a>' : '');
 
-  const endLinks = () => (info ? '<a href="/info/">Info</a>' : '') + (withImages.length ? '<a href="/images/">Images</a>' : '') +
-    site.links.map((l) => '<a href="' + escape(l.href) + '" rel="me">' + escape(l.label) + '</a>').join('');
+  // Words go one per line, every second line set to the right.
+  const letters = (text) => '<h1 class="letters" data-letters style="--lines:' + Math.max(3, text.split(/\s+/).length) + ';--chars:' + Math.max(6, ...text.split(/\s+/).map((w) => w.length)) + '">' + text.split(/\s+/).map((word, i) => '<span' + (i % 2 ? ' class="is-right"' : '') + '>' + escape(word) + ' </span>').join('').replace(/ <\/span>/g, '</span>') + '</h1>';
 
-  function browse(url, category) {
-    const rows = works.map((w) =>
-      '<li data-kind="' + w.category.slug + '"' + (category && w.category !== category ? ' hidden' : '') + '><a href="' + w.url + '" data-id="' + w.id + '"' +
-      (w.still ? ' data-src="' + w.still.src + '"' : '') + ' data-fit="' + (w.fit || (w.category.slug === 'art' ? 'contain' : 'cover')) + '">' +
-      '<span class="list-title">' + escape(w.title) + '</span> <span class="list-meta">' +
-      escape(join([w.category.single || w.category.title, w.sortYear ? w.year : ''])) + '</span></a></li>').join('\n');
+  function poster({ lines, lead, label, foot }) {
+    const models = lead ? lead.models : [];
+    return '<header class="poster"' + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
+      '<div class="top"><span>' + label + '</span>' + links() + '</div>' + letters(lines) +
+      (models.length ? '<canvas aria-hidden="true"></canvas>' + (lead.still ? '<img class="poster-still" src="' + lead.still.src + '" alt="" loading="lazy">' : '') : '') +
+      '<div class="poster-foot">' + foot + '</div></header>';
+  }
+
+  function side(current) {
+    const groups = kinds.map((c) => '<ul><li><a class="side-kind" href="/' + c.slug + '/"' + (current === '/' + c.slug + '/' ? ' aria-current="page"' : '') + '>' + escape(c.title) + '</a></li>' +
+      works.filter((w) => w.category === c).map((w) => '<li><a href="' + w.url + '" data-mark="' + w.id + '"' + (current === w.url ? ' aria-current="page"' : '') + '>' + escape(w.title) + '</a></li>').join('') + '</ul>').join('');
+    return '<aside class="side"><a class="side-name" href="/">' + escape(site.name).replace(' ', '<br>') + '</a><nav class="side-list" aria-label="Works">' + groups +
+      '<ul>' + (info ? '<li><a href="/info/"' + (current === '/info/' ? ' aria-current="page"' : '') + '>Info</a></li>' : '') +
+      site.links.map((l) => '<li><a href="' + escape(l.href) + '" rel="me">' + escape(l.label) + '</a></li>').join('') + '</ul></nav></aside>';
+  }
+
+  function entry(work, index) {
+    const m = work.still || work.loop;
+    return '<article class="entry' + (m.width / m.height < 0.95 ? ' is-tall' : '') + (index % 2 ? ' is-flipped' : '') + '" data-entry="' + work.id + '"><a href="' + work.url + '"><h2>' + escape(work.title) + '</h2>' +
+      '<figure style="--ratio:' + ratio(m) + '"><span class="frame">' + (work.loop ? loop(work) : picture(m, { alt: work.title })) + '</span>' +
+      '<span class="caption"><b>' + escape(work.title) + '</b>' + escape(work.year ? ', ' + work.year : '') + '. ' + escape(work.medium || join([work.venue, work.city]) || single(work)) + '</span></figure></a></article>';
+  }
+
+  const row = (work) => '<a href="' + work.url + '" data-entry="' + work.id + '">' + escape(work.title) + '<small>' + escape(join([single(work), work.sortYear ? work.year : ''])) + '</small></a>';
+
+  function list(items) {
+    const full = items.filter((w) => shown.includes(w)), plain = items.filter((w) => bare.includes(w));
+    return full.map(entry).join('') + (plain.length ? '<div class="rows">' + plain.map(row).join('') + '</div>' : '');
+  }
+
+  // Home
+  const lead = works.find((w) => w.models.length);
+  shell({
+    url: '/', className: 'home', models: Boolean(lead), image: lead && lead.still ? lead.still.src : '',
+    body: poster({
+      lines: site.name, lead, label: escape(home.body.trim().replace(/\.$/, '')),
+      foot: lead ? '<a href="' + lead.url + '">' + escape(lead.title + (lead.year ? ', ' + lead.year : '')) + '</a><span class="hint">Drag to turn</span>' : ''
+    }) + '<div class="studio">' + side('/') + '<main class="main" id="content">' + list(works) + '</main></div>'
+  });
+
+  // Kinds
+  for (const category of site.categories) {
+    const items = works.filter((w) => w.category === category);
     shell({
-      url, title: category && category.title, className: 'browse', scripts: ['stage.js'],
-      image: withImages.length && !withImages[0].still.video ? withImages[0].still.src : '',
-      body: '<main class="index" id="content"><header class="intro"><h1><a href="/">' + escape(site.name) + '</a></h1><div class="statement">' + markdown(home.body) + '</div></header>' +
-        (kinds.length ? '<nav class="kinds" aria-label="Kinds of work">' + kindLinks(url) + '</nav>' : '') +
-        '<ul class="list" id="list">' + rows + '</ul>' +
-        '<nav class="ends" aria-label="More">' + endLinks() + '</nav></main>' +
-        '<div class="stage" data-stage><canvas aria-hidden="true"></canvas><a class="stage-area" href="/" tabindex="-1" aria-hidden="true"></a></div>'
+      url: '/' + category.slug + '/', title: category.title,
+      body: '<div class="studio">' + side('/' + category.slug + '/') + '<main class="main" id="content"><h1 class="work-title">' + escape(category.title) + '</h1>' +
+        (items.length ? list(items) : '<p>No work published here yet.</p>') + '</main></div>'
     });
   }
 
-  const bar = (current) => '<header class="bar"><a class="bar-name" href="/">' + escape(site.name) + '</a><nav aria-label="Main">' +
-    kinds.map((c) => '<a href="/' + c.slug + '/"' + (current === c ? ' aria-current="true"' : '') + '>' + escape(c.title) + '</a>').join('') +
-    (info ? '<a href="/info/"' + (current === 'info' ? ' aria-current="page"' : '') + '>Info</a>' : '') + '</nav></header>';
-
-  function workPage(work) {
+  // Works
+  for (const work of works) {
     const placed = new Set();
     const prose = markdown(work.body, {
       image(name, caption) {
@@ -96,62 +131,49 @@ export function renderSite({ site, works, info, home, write, warn }) {
     const linked = (items) => items.map((w) => '<a href="' + w.url + '">' + escape(w.title) + '</a>').join(', ');
     if (work.shows.length) facts.push(['Works shown', linked(work.shows)]);
     if (work.shownAt.length) facts.push(['Exhibited', linked(work.shownAt)]);
-
     const actions = work.playable ? [['Play in browser', work.url + 'play/']] : [];
     for (const link of work.link) {
       const [label, href] = link.split('|').map((part) => part.trim());
       if (href) actions.push([label, href]);
     }
 
-    let opening = '';
-    if (work.video) opening = embed(work.video);
-    else if (work.cover) {
-      placed.add(work.cover);
-      opening = '<div class="cover' + (work.category.slug === 'art' || work.cover.height > work.cover.width ? ' is-whole' : '') + '" style="--ratio:' + ratio(work.cover) + '"' +
-        (work.cover.video ? '' : ' data-tone="' + work.id + '"') + '>' +
-        (work.cover.video ? '<video src="' + work.cover.src + '" controls muted loop playsinline preload="metadata"></video>'
-          : '<a href="' + work.cover.src + '" data-shot>' + picture(work.cover, { alt: work.title, lazy: false }) + '</a>') + '</div>';
+    const media = [];
+    if (work.video) media.push(embed(work.video));
+    if (work.loop) {
+      placed.add(work.loop);
+      if (work.still && /^cover\./i.test(work.still.name)) placed.add(work.still);
+      media.push('<figure class="shot" style="--ratio:' + ratio(work.still || work.loop) + '"><span class="frame">' + loop(work) + '</span></figure>');
     }
-    const rest = work.media.filter((m) => !placed.has(m));
+    for (const m of work.media) if (!placed.has(m)) media.push(shot(m, work));
+
     const siblings = works.filter((w) => w.category === work.category);
     const next = siblings.length > 1 ? siblings[(siblings.indexOf(work) + 1) % siblings.length] : null;
-    const summary = work.body.trim().split('\n')[0].replace(/[*_`#>\[\]]|\(.*?\)/g, '').trim();
-
+    const has3d = work.models.length > 0;
+    const text = prose.trim();
     shell({
-      url: work.url, title: work.title, description: summary, className: 'page', tone: work.id,
-      image: work.still ? work.still.src : '',
-      body: bar(work.category) + '<main id="content"><article class="work">' + opening +
-        '<div class="work-head"><h1>' + escape(work.title) + '</h1>' + (work.draft ? '<p class="draft">Placeholder' + (work.cover || work.video ? '' : ', images to come') + '</p>' : '') + '</div>' +
-        '<div class="work-body"><div class="prose">' + prose +
-        (actions.length ? '<p class="actions">' + actions.map(([label, href]) => '<a href="' + escape(href) + '">' + escape(label) + '</a>').join('') + '</p>' : '') + '</div>' +
+      url: work.url, title: work.title, models: has3d, className: work.theme === 'night' ? 'is-night' : '',
+      description: work.body.trim().split('\n')[0].replace(/[*_`#>\[\]]|\(.*?\)/g, '').trim(), image: work.still ? work.still.src : '',
+      body: (has3d ? poster({ lines: work.title, lead: work, label: '<a href="/">' + escape(site.name) + '</a>', foot: '<span>' + escape(join([single(work), work.year])) + '</span><span class="hint">Drag to turn</span>' }) : '') +
+        '<div class="studio">' + side(work.url) + '<main class="main" id="content"><article>' +
+        (has3d ? '' : '<h1 class="work-title">' + escape(work.title) + '</h1>') + (work.draft ? '<p class="draft">Placeholder, details to come</p>' : '') +
+        '<div class="work-body' + (text ? ' has-text' : '') + '">' + (text || actions.length ? '<div class="prose">' + text +
+          (actions.length ? '<p class="actions">' + actions.map(([label, href]) => '<a href="' + escape(href) + '">' + escape(label) + '</a>').join('') + '</p>' : '') + '</div>' : '') +
         '<dl class="facts">' + facts.map(([key, value]) => '<div><dt>' + key + '</dt><dd>' + value + '</dd></div>').join('') + '</dl></div>' +
-        (rest.length ? '<div class="rows">' + rest.map((m) => shot(m, work)).join('') + '</div>' : '') +
-        (next ? '<nav class="next" aria-label="Next work"><span>Next</span> <a href="' + next.url + '">' + escape(next.title) + '</a></nav>' : '') +
-        '</article></main>'
+        (media.length ? '<div class="shots' + (media.length === 3 && new Set(media.map((h) => (h.match(/--ratio:([\d.]+)/) || [])[1])).size === 1 ? ' is-lead' : '') + '">' + media.join('') + '</div>' : '') +
+        (next ? '<nav class="next" aria-label="Next work"><span>Next</span><a href="' + next.url + '">' + escape(next.title) + '</a></nav>' : '') +
+        '</article></main></div>'
     });
   }
 
-  browse('/', null);
-  for (const category of site.categories) browse('/' + category.slug + '/', category);
-  for (const work of works) workPage(work);
-
-  if (withImages.length) {
-    const all = works.flatMap((work) => work.media.map((m) => ({ m, work })));
-    shell({
-      url: '/images/', title: 'Images', className: 'page',
-      body: bar() + '<main id="content"><h1 class="hidden-title">Images</h1><div class="rows is-wall">' + all.map(({ m, work }) =>
-        '<a class="shot" href="' + work.url + '" style="--ratio:' + ratio(m) + '">' + picture(m, { alt: work.title }) + '<span class="wall-title">' + escape(work.title) + '</span></a>').join('') + '</div></main>'
-    });
-  }
   if (info) {
     shell({
-      url: '/info/', title: info.title || 'Info', className: 'page',
-      body: bar('info') + '<main id="content" class="info"><h1 class="hidden-title">' + escape(info.title || 'Info') + '</h1>' +
-        (info.draft ? '<p class="draft">Placeholder</p>' : '') + '<div class="prose">' + markdown(info.body) + '</div></main>'
+      url: '/info/', title: info.title || 'Info',
+      body: '<div class="studio">' + side('/info/') + '<main class="main" id="content"><h1 class="work-title">' + escape(info.title || 'Info') + '</h1>' +
+        (info.draft ? '<p class="draft">Placeholder, details to come</p>' : '') + '<div class="work-body"><div class="prose">' + markdown(info.body) + '</div></div></main></div>'
     });
   }
   shell({
-    url: '/404.html', title: 'Page not found', className: 'page',
-    body: bar() + '<main id="content" class="info"><h1>Page not found</h1><div class="prose"><p>This page does not exist. Go back to <a href="/">the list of works</a>.</p></div></main>'
+    url: '/404.html', title: 'Page not found',
+    body: '<div class="studio">' + side('') + '<main class="main" id="content"><h1 class="work-title">Not found</h1><div class="work-body"><div class="prose"><p>This page does not exist. Go back to <a href="/">the list of works</a>.</p></div></div></main></div>'
   });
 }
