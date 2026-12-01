@@ -134,7 +134,16 @@ function serve() {
     '.mp4': 'video/mp4', '.webm': 'video/webm', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.json': 'application/json'
   };
   const port = Number(process.env.PORT) || 4173;
+  const open = new Set();
+  const refresh = '<script>new EventSource("/__changes").onmessage = () => location.reload()</script>';
   http.createServer((req, res) => {
+    if (req.url === '/__changes') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      res.write(': ready\n\n');
+      open.add(res);
+      req.on('close', () => open.delete(res));
+      return;
+    }
     let file;
     try {
       file = path.join(OUT, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
@@ -149,6 +158,11 @@ function serve() {
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     const found = fs.existsSync(file);
     if (!found) file = path.join(OUT, '404.html');
+    if (path.extname(file) === '.html') {
+      res.writeHead(found ? 200 : 404, { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' });
+      res.end(fs.readFileSync(file, 'utf8') + refresh);
+      return;
+    }
     const size = fs.statSync(file).size;
     const headers = { 'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
     const range = found && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
@@ -174,6 +188,7 @@ function serve() {
       timer = setTimeout(() => {
         try {
           build();
+          for (const client of open) client.write('data: changed\n\n');
         } catch (error) {
           console.error(error.message);
         }
