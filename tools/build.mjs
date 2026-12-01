@@ -1,4 +1,4 @@
-// Builds the site from content/ into dist/.
+// Builds the site from content/ into dist/, or .preview/ when serving.
 //   node tools/build.mjs            published entries only
 //   node tools/build.mjs --drafts   drafts included
 //   add --serve to preview at http://localhost:4173 and rebuild on change
@@ -12,9 +12,9 @@ import { renderSite } from './pages.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
 const STATIC = path.join(ROOT, 'static');
-const OUT = path.join(ROOT, 'dist');
 const DRAFTS = process.argv.includes('--drafts');
 const SERVE = process.argv.includes('--serve');
+const OUT = path.join(ROOT, SERVE ? '.preview' : 'dist');
 
 const IMAGES = /\.(jpe?g|png|webp|avif|gif|svg)$/i;
 const VIDEOS = /\.(mp4|webm)$/i;
