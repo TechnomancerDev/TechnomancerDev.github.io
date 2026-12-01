@@ -2,6 +2,10 @@
 import { escape, markdown } from './markdown.mjs';
 
 const THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
+// Widths of the poster typeface's capitals, in hundredths of its size.
+const WIDTHS = { A: 49, B: 48, C: 47, D: 49, E: 41, F: 40, G: 48, H: 50, I: 23, J: 47, K: 47, L: 40, M: 75, N: 50, O: 49, P: 47, Q: 49, R: 48, S: 46, T: 40, U: 47, V: 47, W: 71, X: 48, Y: 45, Z: 41,
+  ' ': 23, '.': 23, ',': 24, ':': 24, ';': 25, '!': 23, "'": 21, '’': 23, '-': 31, '&': 52, '/': 41, '(': 29, ')': 29, 1: 33 };
+const measure = (text) => Array.from(text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()).reduce((sum, c) => sum + (WIDTHS[c] || 49) - 0.8, 0) / 100;
 const ratio = (m) => (m.width / m.height).toFixed(4);
 const join = (parts, by = ', ') => parts.filter(Boolean).join(by);
 
@@ -60,10 +64,12 @@ export function renderSite({ site, works, info, home, write, warn }) {
   // Words go one per line, every second line set to the right.
   const letters = (text) => '<h1 class="letters" data-letters style="--lines:' + Math.max(3, text.split(/\s+/).length) + ';--chars:' + Math.max(6, ...text.split(/\s+/).map((w) => w.length)) + '">' + text.split(/\s+/).map((word, i) => '<span' + (i % 2 ? ' class="is-right"' : '') + '>' + escape(word) + ' </span>').join('').replace(/ <\/span>/g, '</span>') + '</h1>';
 
-  function poster({ lines, lead, label, foot }) {
+  const line = (text) => '<h1 class="letters is-line" data-letters style="--em:' + measure(text).toFixed(2) + '"><span>' + escape(text) + '</span></h1>';
+
+  function poster({ lines, title, lead, label, foot }) {
     const models = lead ? lead.models : [];
-    return '<header class="poster"' + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
-      '<div class="top"><span>' + label + '</span>' + links() + '</div>' + letters(lines) +
+    return '<header class="poster' + (title ? ' has-line' : '') + '"' + (title ? ' data-layout="line"' : '') + (models.length ? ' data-models="' + escape(JSON.stringify(models.map((m) => m.src))) + '"' : '') + '>' +
+      '<div class="top"><span>' + label + '</span>' + links() + '</div>' + (title ? line(title) : letters(lines)) +
       (models.length ? '<canvas aria-hidden="true"></canvas>' + (lead.still ? '<img class="poster-still" src="' + lead.still.src + '" alt="" loading="lazy">' : '') : '') +
       '<div class="poster-foot">' + foot + '</div></header>';
   }
@@ -153,7 +159,7 @@ export function renderSite({ site, works, info, home, write, warn }) {
     shell({
       url: work.url, title: work.title, models: has3d, className: work.theme === 'night' ? 'is-night' : '',
       description: work.body.trim().split('\n')[0].replace(/[*_`#>\[\]]|\(.*?\)/g, '').trim(), image: work.still ? work.still.src : '',
-      body: (has3d ? poster({ lines: work.title, lead: work, label: '<a href="/">' + escape(site.name) + '</a>', foot: '<span>' + escape(join([single(work), work.year])) + '</span><span class="hint">Drag to turn</span>' }) : '') +
+      body: (has3d ? poster({ title: work.title, lead: work, label: '<a href="/">' + escape(site.name) + '</a>', foot: '<span>' + escape(join([single(work), work.year])) + '</span><span class="hint">Drag to turn</span>' }) : '') +
         '<div class="studio">' + side(work.url) + '<main class="main" id="content"><article>' +
         (has3d ? '' : '<h1 class="work-title">' + escape(work.title) + '</h1>') + (work.draft ? '<p class="draft">Placeholder, details to come</p>' : '') +
         '<div class="work-body' + (text ? ' has-text' : '') + '">' + (text || actions.length ? '<div class="prose">' + text +

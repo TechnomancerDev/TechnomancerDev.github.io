@@ -17,6 +17,18 @@ const TALL = [
   { x: 0.2, y: 0.44, length: 0.42, lean: 0.3, pitch: -0.2, spin: -0.26 },
   { x: 0.8, y: 0.2, length: 0.4, lean: 0.9, pitch: 0.1, spin: 0.3 }
 ];
+// Below a title set on one line, models lie along the page. Lengths, and how far
+// each sits under the title, are fractions of the poster's width.
+const LINE_WIDE = [
+  { x: 0.42, under: 0.283, length: 0.75, lean: 1.5, pitch: 0.2, spin: 0.32, flat: true },
+  { x: 0.64, under: 0.093, length: 0.62, lean: 1.64, pitch: -0.16, spin: -0.26, flat: true },
+  { x: 0.2, under: 0.1, length: 0.3, lean: 1.5, pitch: 0.1, spin: 0.3, flat: true }
+];
+const LINE_TALL = [
+  { x: 0.5, under: 0.51, length: 1.0, lean: 1.46, pitch: 0.2, spin: 0.32, flat: true },
+  { x: 0.5, under: 0.172, length: 0.97, lean: 1.68, pitch: -0.16, spin: -0.26, flat: true },
+  { x: 0.5, under: 0.8, length: 0.5, lean: 1.5, pitch: 0.1, spin: 0.3, flat: true }
+];
 const FOV = 26;
 const DRACO = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
 
@@ -144,14 +156,18 @@ export async function start(poster) {
     Object.assign(key.shadow.camera, { left: -reach * 0.8, right: reach * 0.8, top: reach * 0.8, bottom: -reach * 0.8, near: 10, far: distance * 2 + reach });
     key.shadow.camera.updateProjectionMatrix();
 
-    const slots = W > H * 0.95 ? WIDE : TALL;
+    const line = poster.dataset.layout === 'line';
+    const slots = window.innerWidth > window.innerHeight * 0.95 ? (line ? LINE_WIDE : WIDE) : line ? LINE_TALL : TALL;
+    const edge = title.getBoundingClientRect().bottom - poster.getBoundingClientRect().top;
     let depth = 0;
     models.forEach((m, i) => {
       m.slot = slots[i % slots.length];
-      m.size = m.slot.length * H / m.span;
+      const unit = Math.min(W, H * 1.6);
+      const length = m.slot.length * (m.slot.flat ? unit : H);
+      m.size = length / m.span;
       m.x = (m.slot.x - 0.5) * W;
-      m.y = (0.5 - m.slot.y) * H;
-      depth = Math.max(depth, m.slot.length * H * 0.26);
+      m.y = m.slot.flat ? H / 2 - edge - m.slot.under * unit : (0.5 - m.slot.y) * H;
+      depth = Math.max(depth, length * 0.26);
     });
     wall.position.z = -depth;
     wall.scale.set(W * 2, H * 2, 1);
@@ -200,7 +216,8 @@ export async function start(poster) {
         m.tilt += m.vTilt;
       }
       m.spinner.rotation.y = m.spin + m.turn;
-      m.holder.rotation.set(m.slot.pitch + m.tilt, 0, m.slot.lean);
+      if (m.slot.flat) m.holder.rotation.set(0, m.slot.pitch + m.tilt, m.slot.lean, 'YXZ');
+      else m.holder.rotation.set(m.slot.pitch + m.tilt, 0, m.slot.lean, 'XYZ');
       m.holder.position.set(m.x, m.y + window.scrollY * 0.12 * (m.slot.spin > 0 ? 1 : -0.6), 0);
       m.holder.scale.setScalar(m.size * (0.72 + 0.28 * m.grow));
     }
@@ -228,8 +245,9 @@ export async function start(poster) {
       pointer.y = (e.clientY - r.top) / r.height * 2 - 1;
     }
     if (!held) return;
-    held.vTurn = (e.clientX - pointer.px) * 0.009;
-    held.vTilt = (e.clientY - pointer.py) * 0.004;
+    const along = e.clientX - pointer.px, across = e.clientY - pointer.py;
+    held.vTurn = (held.slot.flat ? -across : along) * 0.009;
+    held.vTilt = (held.slot.flat ? along : across) * 0.004;
     held.turn += held.vTurn;
     held.tilt += held.vTilt;
     pointer.px = e.clientX;
