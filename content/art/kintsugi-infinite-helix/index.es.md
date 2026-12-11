@@ -1,0 +1,5 @@
+Kintsugi se inspira en el antiguo arte japonés de abrazar los defectos y las imperfecciones. Los delicados patrones de hélice, alguna vez aparentemente “perfectos”, han sido reparados minuciosamente con laca dorada y giran sin cesar en un movimiento continuo y perpetuo. A pesar de su estado reconstruido, las espirales funcionan como si nunca se hubieran roto, y encarnan la resiliencia y la armonía en su movimiento.
+
+Al fondo, patrones de Turing dinámicos cambian con ritmo y evolucionan a su propio paso. Un efecto de tramado se mezcla con tonos siempre cambiantes y da la impresión de que las propias hélices alimentan esta intrincada maquinaria visual, influyendo sutilmente en el flujo del tiempo y del color.
+
+Esta pieza contempla el concepto de la máquina imperfecta. Al yuxtaponer la precisión matemática con fracturas reparadas con oro, invita a reflexionar sobre la condición humana: si algo tan preciso y perfecto como un patrón matemático puede romperse y restaurarse, también nosotros. Nos anima a abrazar la imperfección, a encontrar belleza en nuestras propias grietas y cicatrices, y a celebrar la fortaleza que nace de la reconstrucción.
