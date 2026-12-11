@@ -57,11 +57,11 @@ The categories, site name and links are in `content/site.json`. The home page te
 
 ## Languages
 
-English is the main site. Every other language has a file in `content/languages`, like `es.json` for Spanish at `/es/` and `tzo.json` for Tsotsil at `/tzo/`. It holds the language's name for the switch and its words for menus, labels and buttons, each next to the English it replaces.
+English is the main site. Every other language has a file in `content/languages`, like `es.json` for Spanish at `/es/`. It holds the language's name for the switch and its words for menus, labels and buttons, each next to the English it replaces.
 
 A page's translation sits beside it: `index.es.md` next to `index.md`, `info.es.md` next to `info.md`. It holds the translated text and only the lines that change, such as `title`, `medium`, `role`, `team` and `context`. A `link` is matched to the English one by its address, so `link: Ver en itch.io | https://…` only changes the label. Pictures, years, tools and everything else come from the English file.
 
-Anything a page leaves out shows in the language its file names as `fallback` (Tsotsil falls back to Spanish), and then in English. A language stays off the site until every word in its `.json` file is filled in.
+Anything a page leaves out shows in the language its file names as `fallback`, and then in English. A language stays off the site until every word in its `.json` file is filled in.
 
 ## Preview
 
