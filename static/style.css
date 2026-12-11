@@ -261,7 +261,8 @@ html.is-open { background: #06062a; }
 /* The home page's short intros stop after four lines */
 .entry-side .prose.is-brief p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .entry.is-tall.is-flipped figure { grid-template-columns: minmax(0, 1fr) minmax(0, min(62%, calc(120svh * var(--ratio)))); }
-.entry.is-flipped > h2, .entry.is-tall.is-flipped .caption { text-align: right; }
+/* Titles always start at the left; a caption beside an artwork on the right sits against it */
+.entry.is-tall.is-flipped .caption { text-align: right; }
 .entry.is-tall.is-flipped .entry-side:has(.prose) .caption { text-align: left; }
 .entry.is-tall.is-flipped .frame { order: 2; }
 /* With the artwork on the right, its text sits right beside it rather than across the page */
@@ -429,7 +430,7 @@ figcaption .credit a { color: inherit; }
   .entry.is-tall figure, .entry.is-tall.is-flipped figure { grid-template-columns: minmax(0, 1fr); }
   .entry.is-tall .caption { padding-top: 0.6rem; margin: 0; }
   .entry-side .prose { margin-top: 1rem; }
-  .entry.is-flipped > h2, .entry.is-tall.is-flipped .caption { text-align: left; }
+  .entry.is-tall.is-flipped .caption { text-align: left; }
   .entry.is-tall.is-flipped .frame { order: 0; }
   .entry.is-tall.is-flipped .entry-side { justify-self: stretch; max-width: none; }
   .work-body.has-text, .work-parts.is-beside { grid-template-columns: minmax(0, 1fr); }
