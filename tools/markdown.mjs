@@ -5,7 +5,7 @@ export function escape(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function inline(text) {
+export function inline(text) {
   const code = [];
   return escape(text)
     .replace(/`([^`]+)`/g, (_, body) => '\u0000' + (code.push('<code>' + body + '</code>') - 1) + '\u0000')

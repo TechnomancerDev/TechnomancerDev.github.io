@@ -16,6 +16,11 @@ const DRAFTS = process.argv.includes('--drafts');
 const SERVE = process.argv.includes('--serve');
 const OUT = path.join(ROOT, SERVE ? '.preview' : 'dist');
 
+const LANGUAGES = path.join(CONTENT, 'languages');
+const ENGLISH = { code: 'en', name: 'English', prefix: '' };
+// Front matter a translation can change. Everything else comes from the English file.
+const TEXT = ['title', 'medium', 'venue', 'city', 'country', 'dates', 'role', 'team', 'context', 'published-for', 'game-note', 'offer', 'credit'];
+
 const IMAGES = /\.(jpe?g|png|webp|avif|gif|svg)$/i;
 const VIDEOS = /\.(mp4|webm)$/i;
 const MODELS = /\.glb$/i;
@@ -43,6 +48,12 @@ function list(value) {
   return value ? String(value).split(',').map((item) => item.trim()).filter(Boolean) : [];
 }
 
+// Notes kept inside a model file
+function modelNotes(file) {
+  const b = fs.readFileSync(file);
+  return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).asset.extras || {};
+}
+
 function readMedia(dir, url) {
   const media = [];
   for (const name of fs.readdirSync(dir).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
@@ -63,7 +74,52 @@ function readMedia(dir, url) {
   return media;
 }
 
-function readWorks(site) {
+// The other languages, one file each in content/languages. A language stays off the
+// site until every word in its file is filled in.
+function readLanguages() {
+  if (!fs.existsSync(LANGUAGES)) return [];
+  return fs.readdirSync(LANGUAGES).filter((name) => name.endsWith('.json')).sort().map((name) => {
+    const lang = JSON.parse(fs.readFileSync(path.join(LANGUAGES, name), 'utf8').replace(/^\uFEFF/, ''));
+    const code = name.replace(/\.json$/, '');
+    const empty = Object.values(lang.words || {}).filter((word) => !String(word).trim()).length;
+    return { ...lang, code, prefix: '/' + code, words: lang.words || {}, empty, shown: Boolean(String(lang.name || '').trim()) && !empty };
+  });
+}
+
+// A page's translations sit beside it: index.es.md next to index.md
+function readTranslations(file, languages) {
+  const found = {};
+  for (const lang of languages) {
+    const other = file.replace(/\.md$/, '.' + lang.code + '.md');
+    if (fs.existsSync(other)) found[lang.code] = readDoc(other);
+  }
+  return found;
+}
+
+// The page in one language: each part comes from the first language that has it, else English
+function localize(doc, chain) {
+  if (!doc) return doc;
+  const versions = chain.map((code) => (doc.translations || {})[code]).filter(Boolean);
+  const out = { ...doc, textLang: 'en' };
+  for (const key of TEXT) {
+    const found = versions.find((v) => String(v[key] || '').trim());
+    if (found) out[key] = found[key];
+  }
+  const text = chain.find((code) => (doc.translations || {})[code] && doc.translations[code].body.trim());
+  if (text) Object.assign(out, { body: doc.translations[text].body, textLang: text });
+  // Link labels are matched to the English links by their address
+  const address = (line) => (line.split('|')[1] || '').trim();
+  out.link = (doc.link || []).map((line) => {
+    for (const v of versions) {
+      const hit = v.link.find((l) => address(l) === address(line) && l.split('|')[0].trim());
+      if (hit) return hit;
+    }
+    return line;
+  });
+  return out;
+}
+
+function readWorks(site, languages) {
   const works = [];
   for (const category of site.categories) {
     const dir = path.join(CONTENT, category.slug);
@@ -75,13 +131,23 @@ function readWorks(site) {
       if (entry.draft && !DRAFTS) continue;
       const url = '/' + category.slug + '/' + slug + '/';
       const files = readMedia(path.join(dir, slug), url);
-      const large = files.find((m) => m.video && /^loop-large\./i.test(m.name)) || null;
-      const media = files.filter((m) => m !== large);
+      const extra = (m, end) => files.find((f) => f.name.toLowerCase() === m.name.replace(/\.[^.]+$/, '').toLowerCase() + end) || null;
+      const offer = files.find((m) => /^offer\.\w+$/i.test(m.name)) || null;
+      const helpers = files.filter((m) => m === offer || /-(large\.(mp4|webm)|poster\.\w+)$/i.test(m.name));
+      const media = files.filter((m) => !helpers.includes(m));
+      for (const m of media) {
+        if (!m.video) continue;
+        m.large = extra(m, '-large.mp4') || extra(m, '-large.webm');
+        m.poster = ['.webp', '.jpg', '.png'].map((e) => extra(m, '-poster' + e)).find(Boolean) || null;
+        if (m.poster) Object.assign(m, { width: m.poster.width, height: m.poster.height });
+      }
+      const large = (media.find((m) => m.video && /^loop\./i.test(m.name)) || {}).large || null;
       const loop = media.find((m) => m.video && /^loop\./i.test(m.name)) || null;
       const cover = media.find((m) => /^cover\./i.test(m.name)) || media.find((m) => m !== loop) || null;
-      const models = fs.readdirSync(path.join(dir, slug)).filter((name) => MODELS.test(name)).sort().map((name) => ({ name, src: url + encodeURIComponent(name) }));
+      const models = fs.readdirSync(path.join(dir, slug)).filter((name) => MODELS.test(name)).sort().map((name) => ({ name, src: url + encodeURIComponent(name), round: !modelNotes(path.join(dir, slug, name)).turns }));
       works.push({
-        ...entry, slug, url, category, media, loop, large, models,
+        ...entry, slug, url, category, media, loop, large, models, offerImage: offer,
+        translations: readTranslations(file, languages),
         still: cover && !cover.video ? cover : media.find((m) => !m.video) || null,
         cover,
         id: category.slug + '/' + slug,
@@ -102,29 +168,55 @@ function readWorks(site) {
 
 function build() {
   const site = JSON.parse(fs.readFileSync(path.join(CONTENT, 'site.json'), 'utf8'));
-  const infoDoc = readDoc(path.join(CONTENT, 'info.md'));
-  const works = readWorks(site);
+  const languages = readLanguages();
+  const page = (name) => {
+    const file = path.join(CONTENT, name);
+    return { ...readDoc(file), translations: readTranslations(file, languages) };
+  };
+  const infoDoc = page('info.md');
+  const homeDoc = page('home.md');
+  const works = readWorks(site, languages);
 
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.cpSync(STATIC, OUT, { recursive: true });
-  renderSite({
-    site, works,
-    info: infoDoc.draft && !DRAFTS ? null : infoDoc,
-    home: readDoc(path.join(CONTENT, 'home.md')),
-    warn: (message) => console.warn(message),
-    write(url, html) {
-      const file = path.join(OUT, url.endsWith('.html') ? url : path.join(url, 'index.html'));
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, html);
+  const shown = [ENGLISH, ...languages.filter((lang) => lang.shown)];
+  for (const lang of languages) if (!lang.shown) console.log((lang.name || lang.code) + ' stays off the site until its ' + lang.empty + ' empty words in content/languages/' + lang.code + '.json are filled in');
+  const missing = new Set();
+  for (const lang of shown) {
+    // Each language falls back to the one it names, then to English
+    const chain = [];
+    for (let at = lang; at && at !== ENGLISH && !chain.includes(at.code); at = languages.find((l) => l.code === at.fallback)) chain.push(at.code);
+    const local = works.map((work) => localize(work, chain));
+    for (const work of local) {
+      work.shows = work.shows.map((w) => local.find((l) => l.id === w.id));
+      work.shownAt = work.shownAt.map((w) => local.find((l) => l.id === w.id));
     }
-  });
+    const words = Object.assign({}, ...chain.slice().reverse().map((code) => languages.find((l) => l.code === code).words));
+    renderSite({
+      site, works: local,
+      info: infoDoc.draft && !DRAFTS ? null : localize(infoDoc, chain),
+      home: localize(homeDoc, chain),
+      lang: { code: lang.code, prefix: lang.prefix, words, list: shown },
+      warn: (message) => console.warn(message),
+      untranslated: (word) => {
+        if (missing.has(lang.code + word)) return;
+        missing.add(lang.code + word);
+        console.warn('No ' + lang.name + ' for "' + word + '" in content/languages/' + lang.code + '.json');
+      },
+      write(url, html) {
+        const file = path.join(OUT, url.endsWith('.html') ? url : path.join(url, 'index.html'));
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, html);
+      }
+    });
+  }
   for (const work of works) {
     const out = path.join(OUT, work.url);
-    for (const m of [...work.media, ...work.models, ...(work.large ? [work.large] : [])]) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
+    for (const m of [...work.media.flatMap((m) => [m, m.large, m.poster].filter(Boolean)), ...work.models, ...(work.offerImage ? [work.offerImage] : [])]) fs.copyFileSync(path.join(work.dir, m.name), path.join(out, m.name));
     if (work.playable) fs.cpSync(path.join(work.dir, 'play'), path.join(out, 'play'), { recursive: true });
   }
-  console.log('Built ' + works.length + ' works' + (DRAFTS ? ', drafts included' : ''));
+  console.log('Built ' + works.length + ' works in ' + shown.map((lang) => lang.name).join(', ') + (DRAFTS ? ', drafts included' : ''));
 }
 
 // Local preview
