@@ -3,10 +3,11 @@
   "url": "https://technomancerdev.github.io",
   "description": "Mauricio Riqué Rovelo, Game Developer / Creative Technologist / Digital Artist.",
   "categories": [
-    { "slug": "art", "title": "Art" },
+    { "slug": "art", "title": "Art", "single": "Digital Art" },
+    { "slug": "3d", "title": "3D / Texturing", "single": "3D asset", "home": false },
     { "slug": "games", "title": "Games", "single": "Game" },
-    { "slug": "programming", "title": "Programming" },
-    { "slug": "exhibitions", "title": "Exhibitions", "single": "Exhibition" }
+    { "slug": "tools", "title": "Tools", "single": "Tool" },
+    { "slug": "practice", "title": "Professional Practice", "single": "Professional work" }
   ],
   "links": [
     { "label": "GitHub", "href": "https://github.com/TechnomancerDev" }
