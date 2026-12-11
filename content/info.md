@@ -1,25 +1,23 @@
 ---
 title: Info
-draft: true
 ---
-A short biography in two or three paragraphs: who you are, what you make, and the ideas you keep coming back to.
+Mauricio Riqué Rovelo is a multimedia digital artist and game developer from Chiapas, Mexico. His practice moves between creative coding, collage, 3D animation, performative display and video editing.
 
-## Experience
+His work often explores techno-animism, the supernatural and the divine, alongside the evolving nature of the digital world, Internet culture and the growing blur between physical and virtual realities.
 
-### Start to end year
+As a game developer, he co-founded Uay Balam Studios, a pioneering indie game development studio in southeastern Mexico. Before that, he worked as a Unity Developer at companies such as Genies.
 
-Studio or client, your role, and the projects you worked on.
+## Education
 
-### Start to end year
+### Currently enrolled
+**MProf in Games Development**, Abertay University, Dundee, Scotland. Studying with a GREAT Scholarship from the British Council.
 
-Studio or client, your role, and the projects you worked on.
+### Graduated December 2021
+**BFA in Digital Arts**, Universidad de Guanajuato, Salamanca, Guanajuato. Member of the student organizations Beedevelopers and Youth GTO.
 
-## Skills
+### August – December 2021
+**Diploma in Design and Programming of Interactive Projects with AR**, Universidad de Guanajuato and IEEE, Salamanca, Guanajuato. The Augmented Reality game [AdivinAR](/games/adivinar/) was made for it.
 
-- Unity: languages, render pipelines, platforms shipped
-- Creative technology: hardware, sensors, XR, other software
-- Digital art: 2D, 3D and the techniques you use
+## About this site
 
-## Contact
-
-The email address you want to publish.
+This website was created with the help of Claude, by Anthropic.
