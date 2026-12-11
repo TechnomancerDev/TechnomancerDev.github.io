@@ -187,8 +187,9 @@ export function renderSite({ site, works, info, home, write, warn, untranslated 
     return html;
   }
 
-  // Home. A section can keep its works to its own page ("home": false in site.json)
-  const featured = works.filter((w) => w.category.home !== false);
+  // Home, in the order of the index beside it: section by section. A section can keep its works
+  // to its own page ("home": false in site.json)
+  const featured = kinds.filter((c) => c.home !== false).flatMap((c) => works.filter((w) => w.category === c));
   const lead = featured.find((w) => w.models.length);
   const first = works.find((w) => w.opening && (w.still || w.loop));
   const label = escape(home.body.trim().replace(/\.$/, ''));
